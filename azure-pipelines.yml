@@ -1,0 +1,102 @@
+trigger: none
+pr: none
+
+parameters:
+  - name: stack
+    displayName: Terraform stack
+    type: string
+    default: landing-zone
+    values:
+      - dns
+      - landing-zone
+  - name: action
+    displayName: Terraform action
+    type: string
+    default: plan
+    values:
+      - plan
+      - apply
+      - destroy
+  - name: confirmChanges
+    displayName: Confirm apply or destroy
+    type: boolean
+    default: false
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  subscriptionId: 2e90a7ab-644e-46db-b9ae-3e3ff5989f1a
+  terraformVersion: 1.17.2
+
+steps:
+  - checkout: self
+
+  - task: AzureCLI@2
+    displayName: Terraform ${{ parameters.action }} (${{ parameters.stack }})
+    inputs:
+      azureSubscription: azure-rm-connection
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+
+        stack='${{ parameters.stack }}'
+        action='${{ parameters.action }}'
+        confirm_changes='${{ parameters.confirmChanges }}'
+
+        if [[ "$action" == "destroy" && "$stack" != "landing-zone" ]]; then
+          echo "Destroy is disabled for the retained DNS stack and the bootstrap stack."
+          exit 1
+        fi
+
+        if [[ "$action" != "plan" && "$confirm_changes" != "true" && "$confirm_changes" != "True" ]]; then
+          echo "Set Confirm apply or destroy to true before running this action."
+          exit 1
+        fi
+
+        ssh_public_key="${TF_VAR_admin_ssh_public_key:-}"
+        if [[ "$stack" == "landing-zone" && ( -z "$ssh_public_key" || "$ssh_public_key" == '$(adminSshPublicKey)' ) ]]; then
+          echo "Set the pipeline variable adminSshPublicKey to the VM's OpenSSH public key."
+          exit 1
+        fi
+
+        terraform_dir="$BUILD_SOURCESDIRECTORY/terraform/$stack"
+        terraform_tmp_dir="$AGENT_TEMPDIRECTORY/terraform-bin"
+        archive="terraform_${TF_VERSION}_linux_amd64.zip"
+        release_url="https://releases.hashicorp.com/terraform/${TF_VERSION}"
+
+        mkdir -p "$terraform_tmp_dir"
+        curl --fail --location --silent --show-error \
+          --output "$terraform_tmp_dir/$archive" \
+          "$release_url/$archive"
+        curl --fail --location --silent --show-error \
+          --output "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
+          "$release_url/terraform_${TF_VERSION}_SHA256SUMS"
+        grep -F "  $archive" "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
+          | sha256sum --check -
+        unzip -q -o "$terraform_tmp_dir/$archive" -d "$terraform_tmp_dir"
+        terraform="$terraform_tmp_dir/terraform"
+        chmod +x "$terraform"
+        "$terraform" version
+
+        "$terraform" -chdir="$terraform_dir" fmt -check -recursive
+        "$terraform" -chdir="$terraform_dir" init -input=false
+        "$terraform" -chdir="$terraform_dir" validate
+
+        case "$action" in
+          plan)
+            "$terraform" -chdir="$terraform_dir" plan -input=false -lock-timeout=5m
+            ;;
+          apply)
+            "$terraform" -chdir="$terraform_dir" apply -input=false -auto-approve -lock-timeout=5m
+            ;;
+          destroy)
+            "$terraform" -chdir="$terraform_dir" destroy -input=false -auto-approve -lock-timeout=5m
+            ;;
+        esac
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_VAR_subscription_id: $(subscriptionId)
+      TF_VAR_admin_ssh_public_key: $(adminSshPublicKey)
+      TF_VERSION: $(terraformVersion)
