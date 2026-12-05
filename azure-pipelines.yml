@@ -56,6 +56,16 @@ steps:
         fi
 
         ssh_public_key="${TF_VAR_admin_ssh_public_key:-}"
+        if [[ "$stack" == "landing-zone" ]]; then
+          if [[ -z "$ssh_public_key" ]]; then
+            echo "Diagnostic: admin SSH key variable is empty."
+          elif [[ "$ssh_public_key" == '$(adminSshPublicKey)' ]]; then
+            echo "Diagnostic: Azure DevOps variable macro was not expanded."
+          else
+            printf "Diagnostic: admin SSH key variable received (%d characters).\n" "${#ssh_public_key}"
+          fi
+        fi
+
         if [[ "$stack" == "landing-zone" && ( -z "$ssh_public_key" || "$ssh_public_key" == '$(adminSshPublicKey)' ) ]]; then
           echo "Set the pipeline variable adminSshPublicKey to the VM's OpenSSH public key."
           exit 1
