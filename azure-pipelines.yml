@@ -90,8 +90,11 @@ steps:
           --output "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
           "$release_url/terraform_${TF_VERSION}_SHA256SUMS"
 
-        grep -F "  $archive" "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
-          | sha256sum --check -
+        (
+          cd "$terraform_tmp_dir"
+          grep -F "  $archive" "terraform_${TF_VERSION}_SHA256SUMS" \
+            | sha256sum --check -
+        )
 
         unzip -q -o "$terraform_tmp_dir/$archive" -d "$terraform_tmp_dir"
 
