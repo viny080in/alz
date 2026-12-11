@@ -43,6 +43,11 @@ steps:
       scriptLocation: inlineScript
       inlineScript: |
         set -euo pipefail
+        
+        az account set --subscription "$TF_VAR_subscription_id"
+        
+        echo "Active subscription:"
+        az account show --query "{Name:name,Id:id}" -o table
 
         echo "=========================================="
         echo "STEP 1: Verify Azure Service Connection"
