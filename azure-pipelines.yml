@@ -38,7 +38,7 @@ steps:
   - task: AzureCLI@2
     displayName: Terraform ${{ parameters.action }} (${{ parameters.stack }})
     inputs:
-      azureSubscription: azure-rm-connection
+      azureSubscription: alz-payg-connection
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |
