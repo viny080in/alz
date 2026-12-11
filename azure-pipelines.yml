@@ -29,20 +29,53 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  subscriptionId: c9f221f8-59ed-4473-ba56-d977bc601551
+  subscriptionId: 2e90a7ab-644e-46db-b9ae-3e3ff5989f1a
   terraformVersion: 1.17.2
 
 steps:
   - checkout: self
 
   - task: AzureCLI@2
-    displayName: Terraform ${{ parameters.action }} (${{ parameters.stack }})
+    displayName: 'Terraform ${{ parameters.action }} (${{ parameters.stack }})'
     inputs:
       azureSubscription: alz-payg-connection
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |
         set -euo pipefail
+
+        echo "=========================================="
+        echo "STEP 1: Verify Azure Service Connection"
+        echo "=========================================="
+
+        az account show --query "{Tenant:tenantId,Subscription:id}" -o json
+
+        echo "=========================================="
+        echo "STEP 2: Verify Service Principal Identity"
+        echo "=========================================="
+
+        az ad signed-in-user show 2>/dev/null || true
+
+        az account get-access-token \
+          --resource https://storage.azure.com/ \
+          --query "{TokenType:tokenType,ExpiresOn:expiresOn}" \
+          -o json
+
+        echo "=========================================="
+        echo "STEP 3: Verify Storage Blob Access"
+        echo "=========================================="
+
+        az storage blob list \
+          --account-name alzstate1d5hrlzr \
+          --container-name tfstate \
+          --auth-mode login \
+          --output table
+
+        echo "SUCCESS: Storage Blob access verified."
+
+        echo "=========================================="
+        echo "STEP 4: Terraform Configuration"
+        echo "=========================================="
 
         stack='${{ parameters.stack }}'
         action='${{ parameters.action }}'
@@ -103,11 +136,6 @@ steps:
         "$terraform" version
 
         "$terraform" -chdir="$terraform_dir" fmt -check -recursive
-        az storage blob list \
-        --account-name alzstate1d5hrlzr \
-        --container-name tfstate \
-        --auth-mode login \
-        --output table
         "$terraform" -chdir="$terraform_dir" init -input=false
         "$terraform" -chdir="$terraform_dir" validate
 
