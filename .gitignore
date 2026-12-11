@@ -4,3 +4,6 @@
 *.tfstate.*
 *.tfplan
 crash.log
+
+# Terraform backend metadata backups
+**/.terraform.backend-metadata-backup/
