@@ -103,6 +103,11 @@ steps:
         "$terraform" version
 
         "$terraform" -chdir="$terraform_dir" fmt -check -recursive
+        az storage blob list \
+        --account-name alzstate1d5hrlzr \
+        --container-name tfstate \
+        --auth-mode login \
+        --output table
         "$terraform" -chdir="$terraform_dir" init -input=false
         "$terraform" -chdir="$terraform_dir" validate
 
