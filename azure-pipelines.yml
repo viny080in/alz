@@ -1,3 +1,4 @@
+
 trigger: none
 pr: none
 
@@ -9,6 +10,7 @@ parameters:
     values:
       - dns
       - landing-zone
+
   - name: action
     displayName: Terraform action
     type: string
@@ -17,6 +19,7 @@ parameters:
       - plan
       - apply
       - destroy
+
   - name: confirmChanges
     displayName: Confirm apply or destroy
     type: boolean
@@ -46,7 +49,7 @@ steps:
         confirm_changes='${{ parameters.confirmChanges }}'
 
         if [[ "$action" == "destroy" && "$stack" != "landing-zone" ]]; then
-          echo "Destroy is disabled for the retained DNS stack and the bootstrap stack."
+          echo "Destroy is disabled for the retained DNS stack and bootstrap stack."
           exit 1
         fi
 
@@ -56,21 +59,20 @@ steps:
         fi
 
         ssh_public_key="${TF_VAR_admin_ssh_public_key:-}"
-        echo "Diagnostic: SSH variable length: ${#ssh_public_key}"
-        echo "Diagnostic: SSH variable prefix: ${ssh_public_key%% *}"
+
         if [[ "$stack" == "landing-zone" ]]; then
           if [[ -z "$ssh_public_key" ]]; then
-            echo "Diagnostic: admin SSH key variable is empty."
-          elif [[ "$ssh_public_key" == '$(adminSshPublicKey)' ]]; then
-            echo "Diagnostic: Azure DevOps variable macro was not expanded."
-          else
-            printf "Diagnostic: admin SSH key variable received (%d characters).\n" "${#ssh_public_key}"
+            echo "ERROR: SSH public key variable is empty."
+            exit 1
           fi
-        fi
 
-        if [[ "$stack" == "landing-zone" && ( -z "$ssh_public_key" || "$ssh_public_key" == '$(adminSshPublicKey)' ) ]]; then
-          echo "Set the pipeline variable adminSshPublicKey to the VM's OpenSSH public key."
-          exit 1
+          if [[ "$ssh_public_key" != ssh-ed25519\ * && "$ssh_public_key" != ssh-rsa\ * ]]; then
+            echo "ERROR: Invalid SSH public key format."
+            exit 1
+          fi
+
+          printf "Diagnostic: SSH public key received (%d characters).\n" "${#ssh_public_key}"
+          echo "Diagnostic: SSH public key format validated."
         fi
 
         terraform_dir="$BUILD_SOURCESDIRECTORY/terraform/$stack"
@@ -79,15 +81,20 @@ steps:
         release_url="https://releases.hashicorp.com/terraform/${TF_VERSION}"
 
         mkdir -p "$terraform_tmp_dir"
+
         curl --fail --location --silent --show-error \
           --output "$terraform_tmp_dir/$archive" \
           "$release_url/$archive"
+
         curl --fail --location --silent --show-error \
           --output "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
           "$release_url/terraform_${TF_VERSION}_SHA256SUMS"
+
         grep -F "  $archive" "$terraform_tmp_dir/terraform_${TF_VERSION}_SHA256SUMS" \
           | sha256sum --check -
+
         unzip -q -o "$terraform_tmp_dir/$archive" -d "$terraform_tmp_dir"
+
         terraform="$terraform_tmp_dir/terraform"
         chmod +x "$terraform"
         "$terraform" version
@@ -107,6 +114,7 @@ steps:
             "$terraform" -chdir="$terraform_dir" destroy -input=false -auto-approve -lock-timeout=5m
             ;;
         esac
+
     env:
       TF_IN_AUTOMATION: 'true'
       TF_VAR_subscription_id: $(subscriptionId)
