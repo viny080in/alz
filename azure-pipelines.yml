@@ -56,6 +56,8 @@ steps:
         fi
 
         ssh_public_key="${TF_VAR_admin_ssh_public_key:-}"
+        echo "Diagnostic: SSH variable length: ${#ssh_public_key}"
+        echo "Diagnostic: SSH variable prefix: ${ssh_public_key%% *}"
         if [[ "$stack" == "landing-zone" ]]; then
           if [[ -z "$ssh_public_key" ]]; then
             echo "Diagnostic: admin SSH key variable is empty."
