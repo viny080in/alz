@@ -86,8 +86,8 @@ steps:
         action='${{ parameters.action }}'
         confirm_changes='${{ parameters.confirmChanges }}'
 
-        if [[ "$action" == "destroy" && "$stack" != "landing-zone" ]]; then
-          echo "Destroy is disabled for the retained DNS stack and bootstrap stack."
+        if [[ "$action" == "destroy" && "$stack" != "dns" ]]; then
+          echo "Destroy is allowed only for the DNS stack."
           exit 1
         fi
 
