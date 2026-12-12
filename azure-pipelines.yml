@@ -113,7 +113,7 @@ steps:
           echo "Diagnostic: SSH public key format validated."
         fi
 
-        terraform_dir="$BUILD_SOURCESDIRECTORY/terraform/$stack"
+        terraform_dir="$BUILD_SOURCESDIRECTORY/terraform/landing-zone"
         terraform_tmp_dir="$AGENT_TEMPDIRECTORY/terraform-bin"
         archive="terraform_${TF_VERSION}_linux_amd64.zip"
         release_url="https://releases.hashicorp.com/terraform/${TF_VERSION}"
