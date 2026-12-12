@@ -1,7 +1,4 @@
-data "azurerm_private_dns_zone" "demo" {
-  name                = var.private_dns_zone_name
-  resource_group_name = var.dns_resource_group_name
-}
+data "azurerm_client_config" "current" {}
 
 resource "azurerm_resource_group" "landing_zone" {
   name     = var.resource_group_name
@@ -42,15 +39,8 @@ resource "azurerm_subnet" "vm" {
   address_prefixes     = [var.vm_subnet_prefix]
 }
 
-resource "azurerm_network_security_group" "aca" {
-  name                = "nsg-demo-container-apps"
-  location            = azurerm_resource_group.landing_zone.location
-  resource_group_name = azurerm_resource_group.landing_zone.name
-  tags                = var.tags
-}
-
-resource "azurerm_network_security_group" "vm" {
-  name                = "nsg-demo-vm"
+resource "azurerm_network_security_group" "landing_zone" {
+  name                = "nsg-demo-landing-zone"
   location            = azurerm_resource_group.landing_zone.location
   resource_group_name = azurerm_resource_group.landing_zone.name
   tags                = var.tags
@@ -67,26 +57,17 @@ resource "azurerm_network_security_rule" "deny_ssh_from_vnet" {
   source_address_prefix       = "VirtualNetwork"
   destination_address_prefix  = "*"
   resource_group_name         = azurerm_resource_group.landing_zone.name
-  network_security_group_name = azurerm_network_security_group.vm.name
+  network_security_group_name = azurerm_network_security_group.landing_zone.name
 }
 
 resource "azurerm_subnet_network_security_group_association" "aca" {
   subnet_id                 = azurerm_subnet.aca.id
-  network_security_group_id = azurerm_network_security_group.aca.id
+  network_security_group_id = azurerm_network_security_group.landing_zone.id
 }
 
 resource "azurerm_subnet_network_security_group_association" "vm" {
   subnet_id                 = azurerm_subnet.vm.id
-  network_security_group_id = azurerm_network_security_group.vm.id
-}
-
-resource "azurerm_private_dns_zone_virtual_network_link" "landing_zone" {
-  name                  = "link-demo-landing-zone"
-  resource_group_name   = var.dns_resource_group_name
-  private_dns_zone_name = data.azurerm_private_dns_zone.demo.name
-  virtual_network_id    = azurerm_virtual_network.landing_zone.id
-  registration_enabled  = false
-  tags                  = var.tags
+  network_security_group_id = azurerm_network_security_group.landing_zone.id
 }
 
 resource "azurerm_network_interface" "vm" {
@@ -121,6 +102,7 @@ resource "azurerm_linux_virtual_machine" "vm" {
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = "Standard_LRS"
+    disk_size_gb         = 30
   }
 
   source_image_reference {
@@ -155,4 +137,136 @@ resource "azurerm_container_app_environment" "landing_zone" {
     name                  = "Consumption"
     workload_profile_type = "Consumption"
   }
+}
+
+resource "azurerm_network_watcher" "landing_zone" {
+  name                = "nw-demo-landing-zone"
+  location            = azurerm_resource_group.landing_zone.location
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  tags                = var.tags
+}
+resource "azurerm_key_vault" "landing_zone" {
+  name                = "kv-demo-alz-practice-01"
+  location            = azurerm_resource_group.landing_zone.location
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+  sku_name            = "standard"
+
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false
+
+  tags = var.tags
+}
+
+resource "azurerm_service_plan" "landing_zone" {
+  name                = "asp-demo-landing-zone"
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  location            = azurerm_resource_group.landing_zone.location
+  os_type             = "Windows"
+  sku_name            = "F1"
+
+  tags = var.tags
+}
+
+resource "azurerm_windows_web_app" "landing_zone" {
+  name                = "web-demo-alz-practice-01"
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  location            = azurerm_resource_group.landing_zone.location
+  service_plan_id     = azurerm_service_plan.landing_zone.id
+
+  site_config {}
+  https_only = true
+
+  tags = var.tags
+}
+
+resource "azurerm_storage_account" "landing_zone" {
+  name                     = "stlz${substr(replace(var.subscription_id, "-", ""), 0, 20)}"
+  resource_group_name      = azurerm_resource_group.landing_zone.name
+  location                 = azurerm_resource_group.landing_zone.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+
+  tags = var.tags
+}
+
+resource "azurerm_storage_container" "landing_zone" {
+  name                  = "demo-container"
+  storage_account_id    = azurerm_storage_account.landing_zone.id
+  container_access_type = "private"
+}
+
+resource "azurerm_container_registry" "landing_zone" {
+  name                = "acralz${substr(replace(var.subscription_id, "-", ""), 0, 15)}"
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  location            = azurerm_resource_group.landing_zone.location
+  sku                 = "Basic"
+  admin_enabled       = true
+
+  tags = var.tags
+}
+
+resource "azurerm_service_plan" "function" {
+  name                = "asp-demo-function"
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  location            = azurerm_resource_group.landing_zone.location
+  os_type             = "Linux"
+  sku_name            = "Y1"
+
+  tags = var.tags
+}
+
+resource "azurerm_linux_function_app" "landing_zone" {
+  name                = "funcalz${substr(replace(var.subscription_id, "-", ""), 0, 15)}"
+  resource_group_name = azurerm_resource_group.landing_zone.name
+  location            = azurerm_resource_group.landing_zone.location
+
+  service_plan_id            = azurerm_service_plan.function.id
+  storage_account_name       = azurerm_storage_account.landing_zone.name
+  storage_account_access_key = azurerm_storage_account.landing_zone.primary_access_key
+
+  site_config {
+    application_stack {
+      python_version = "3.11"
+    }
+  }
+
+  app_settings = {
+    FUNCTIONS_WORKER_RUNTIME    = "python"
+    FUNCTIONS_EXTENSION_VERSION = "~4"
+  }
+
+  tags = var.tags
+}
+
+resource "azurerm_container_app" "landing_zone" {
+  name                         = "ca-demo-landing-zone"
+  resource_group_name          = azurerm_resource_group.landing_zone.name
+  container_app_environment_id = azurerm_container_app_environment.landing_zone.id
+  revision_mode                = "Single"
+
+  template {
+    min_replicas = 1
+    max_replicas = 1
+
+    container {
+      name   = "demo-container"
+      image  = "mcr.microsoft.com/azuredocs/containerapps-helloworld:latest"
+      cpu    = 0.25
+      memory = "0.5Gi"
+    }
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = 80
+    transport        = "auto"
+
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
+  tags = var.tags
 }

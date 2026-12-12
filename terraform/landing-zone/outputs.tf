@@ -18,7 +18,30 @@ output "container_app_environment_id" {
   value       = azurerm_container_app_environment.landing_zone.id
 }
 
-output "private_dns_zone_link_id" {
-  description = "Temporary VNet link to the retained private DNS zone."
-  value       = azurerm_private_dns_zone_virtual_network_link.landing_zone.id
+output "key_vault_id" {
+  value = azurerm_key_vault.landing_zone.id
+}
+
+output "web_app_url" {
+  value = "https://${azurerm_windows_web_app.landing_zone.default_hostname}"
+}
+
+output "function_app_url" {
+  value = "https://${azurerm_linux_function_app.landing_zone.default_hostname}"
+}
+
+output "container_app_fqdn" {
+  value = azurerm_container_app.landing_zone.latest_revision_fqdn
+}
+
+output "container_registry_login_server" {
+  value = azurerm_container_registry.landing_zone.login_server
+}
+
+output "storage_account_name" {
+  value = azurerm_storage_account.landing_zone.name
+}
+
+output "network_watcher_id" {
+  value = azurerm_network_watcher.landing_zone.id
 }

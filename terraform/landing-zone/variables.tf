@@ -23,31 +23,19 @@ variable "resource_group_name" {
 variable "vnet_address_space" {
   description = "Address space for the temporary landing-zone VNet."
   type        = string
-  default     = "10.20.0.0/24"
+  default     = "10.10.0.0/24"
 }
 
 variable "aca_subnet_prefix" {
   description = "Dedicated subnet for the internal Azure Container Apps workload-profiles environment."
   type        = string
-  default     = "10.20.0.0/27"
+  default     = "10.10.0.0/27"
 }
 
 variable "vm_subnet_prefix" {
   description = "Subnet for the private Ubuntu VM."
   type        = string
-  default     = "10.20.0.32/27"
-}
-
-variable "dns_resource_group_name" {
-  description = "Resource group containing the retained private DNS zone."
-  type        = string
-  default     = "rg-demo-private-dns"
-}
-
-variable "private_dns_zone_name" {
-  description = "Retained private DNS zone linked to the temporary VNet."
-  type        = string
-  default     = "demo.internal"
+  default     = "10.10.0.32/27"
 }
 
 variable "admin_username" {
