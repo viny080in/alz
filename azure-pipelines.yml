@@ -25,8 +25,11 @@ parameters:
     type: boolean
     default: false
 
+# pool:
+#   vmImage: ubuntu-latest
+
 pool:
-  vmImage: ubuntu-latest
+  name: 'LOCAL-LINUX-POOL'
 
 variables:
   subscriptionId: c9f221f8-59ed-4473-ba56-d977bc601551
@@ -86,8 +89,8 @@ steps:
         action='${{ parameters.action }}'
         confirm_changes='${{ parameters.confirmChanges }}'
 
-        if [[ "$action" == "destroy" && "$stack" != "landing-zone" ]]; then
-          echo "Destroy is disabled for the retained DNS stack and bootstrap stack."
+        if [[ "$action" == "destroy" && "$stack" != "dns" ]]; then
+          echo "Destroy is allowed only for the DNS stack."
           exit 1
         fi
 
