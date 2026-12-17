@@ -127,9 +127,9 @@ resource "azurerm_log_analytics_workspace" "landing_zone" {
   tags                = var.tags
 }
 
-# --------------------------------------------------
+# ----------------------------------------------------
 # Azure Container Apps Environment
-# --------------------------------------------------
+# ----------------------------------------------------
 
 resource "azurerm_container_app_environment" "landing_zone" {
   name                           = "cae-demo-landing-zone"
