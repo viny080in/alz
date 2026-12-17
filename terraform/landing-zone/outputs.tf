@@ -26,16 +26,8 @@ output "web_app_url" {
   value = "https://${azurerm_windows_web_app.landing_zone.default_hostname}"
 }
 
-output "function_app_url" {
-  value = "https://${azurerm_linux_function_app.landing_zone.default_hostname}"
-}
-
 output "container_app_fqdn" {
   value = azurerm_container_app.landing_zone.latest_revision_fqdn
-}
-
-output "container_registry_login_server" {
-  value = azurerm_container_registry.landing_zone.login_server
 }
 
 output "storage_account_name" {
