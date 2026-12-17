@@ -1,10 +1,19 @@
+
 data "azurerm_client_config" "current" {}
+
+# --------------------------------------------------
+# Resource Group
+# --------------------------------------------------
 
 resource "azurerm_resource_group" "landing_zone" {
   name     = var.resource_group_name
   location = var.location
   tags     = var.tags
 }
+
+# --------------------------------------------------
+# Virtual Network
+# --------------------------------------------------
 
 resource "azurerm_virtual_network" "landing_zone" {
   name                = "vnet-demo-landing-zone"
@@ -13,6 +22,10 @@ resource "azurerm_virtual_network" "landing_zone" {
   resource_group_name = azurerm_resource_group.landing_zone.name
   tags                = var.tags
 }
+
+# --------------------------------------------------
+# Subnets
+# --------------------------------------------------
 
 resource "azurerm_subnet" "aca" {
   name                 = "snet-container-apps"
@@ -39,6 +52,10 @@ resource "azurerm_subnet" "vm" {
   address_prefixes     = [var.vm_subnet_prefix]
 }
 
+# --------------------------------------------------
+# Network Security Group
+# --------------------------------------------------
+
 resource "azurerm_network_security_group" "landing_zone" {
   name                = "nsg-demo-landing-zone"
   location            = azurerm_resource_group.landing_zone.location
@@ -46,29 +63,9 @@ resource "azurerm_network_security_group" "landing_zone" {
   tags                = var.tags
 }
 
-resource "azurerm_network_security_rule" "deny_ssh_from_vnet" {
-  name                        = "DenySSHFromVNet"
-  priority                    = 100
-  direction                   = "Inbound"
-  access                      = "Deny"
-  protocol                    = "Tcp"
-  source_port_range           = "*"
-  destination_port_range      = "22"
-  source_address_prefix       = "VirtualNetwork"
-  destination_address_prefix  = "*"
-  resource_group_name         = azurerm_resource_group.landing_zone.name
-  network_security_group_name = azurerm_network_security_group.landing_zone.name
-}
-
-resource "azurerm_subnet_network_security_group_association" "aca" {
-  subnet_id                 = azurerm_subnet.aca.id
-  network_security_group_id = azurerm_network_security_group.landing_zone.id
-}
-
-resource "azurerm_subnet_network_security_group_association" "vm" {
-  subnet_id                 = azurerm_subnet.vm.id
-  network_security_group_id = azurerm_network_security_group.landing_zone.id
-}
+# --------------------------------------------------
+# Linux Virtual Machine
+# --------------------------------------------------
 
 resource "azurerm_network_interface" "vm" {
   name                = "nic-demo-ubuntu"
@@ -91,8 +88,12 @@ resource "azurerm_linux_virtual_machine" "vm" {
   size                            = var.vm_size
   admin_username                  = var.admin_username
   disable_password_authentication = true
-  network_interface_ids           = [azurerm_network_interface.vm.id]
-  tags                            = var.tags
+
+  network_interface_ids = [
+    azurerm_network_interface.vm.id
+  ]
+
+  tags = var.tags
 
   admin_ssh_key {
     username   = var.admin_username
@@ -113,6 +114,10 @@ resource "azurerm_linux_virtual_machine" "vm" {
   }
 }
 
+# --------------------------------------------------
+# Log Analytics Workspace
+# --------------------------------------------------
+
 resource "azurerm_log_analytics_workspace" "landing_zone" {
   name                = "log-demo-landing-zone"
   location            = azurerm_resource_group.landing_zone.location
@@ -121,6 +126,10 @@ resource "azurerm_log_analytics_workspace" "landing_zone" {
   retention_in_days   = 30
   tags                = var.tags
 }
+
+# --------------------------------------------------
+# Azure Container Apps Environment
+# --------------------------------------------------
 
 resource "azurerm_container_app_environment" "landing_zone" {
   name                           = "cae-demo-landing-zone"
@@ -131,7 +140,8 @@ resource "azurerm_container_app_environment" "landing_zone" {
   public_network_access          = "Disabled"
   logs_destination               = "log-analytics"
   log_analytics_workspace_id     = azurerm_log_analytics_workspace.landing_zone.id
-  tags                           = var.tags
+
+  tags = var.tags
 
   workload_profile {
     name                  = "Consumption"
@@ -139,12 +149,21 @@ resource "azurerm_container_app_environment" "landing_zone" {
   }
 }
 
+# --------------------------------------------------
+# Network Watcher
+# --------------------------------------------------
+
 resource "azurerm_network_watcher" "landing_zone" {
   name                = "nw-demo-landing-zone"
   location            = azurerm_resource_group.landing_zone.location
   resource_group_name = azurerm_resource_group.landing_zone.name
   tags                = var.tags
 }
+
+# --------------------------------------------------
+# Key Vault
+# --------------------------------------------------
+
 resource "azurerm_key_vault" "landing_zone" {
   name                = "kv-demo-alz-practice-01"
   location            = azurerm_resource_group.landing_zone.location
@@ -158,6 +177,10 @@ resource "azurerm_key_vault" "landing_zone" {
   tags = var.tags
 }
 
+# --------------------------------------------------
+# Windows App Service Plan
+# --------------------------------------------------
+
 resource "azurerm_service_plan" "landing_zone" {
   name                = "asp-demo-landing-zone"
   resource_group_name = azurerm_resource_group.landing_zone.name
@@ -167,6 +190,10 @@ resource "azurerm_service_plan" "landing_zone" {
 
   tags = var.tags
 }
+
+# --------------------------------------------------
+# Windows Web App
+# --------------------------------------------------
 
 resource "azurerm_windows_web_app" "landing_zone" {
   name                = "web-demo-alz-practice-01"
@@ -180,6 +207,10 @@ resource "azurerm_windows_web_app" "landing_zone" {
   tags = var.tags
 }
 
+# --------------------------------------------------
+# Storage Account
+# --------------------------------------------------
+
 resource "azurerm_storage_account" "landing_zone" {
   name                     = "stlz${substr(replace(var.subscription_id, "-", ""), 0, 20)}"
   resource_group_name      = azurerm_resource_group.landing_zone.name
@@ -190,54 +221,9 @@ resource "azurerm_storage_account" "landing_zone" {
   tags = var.tags
 }
 
-resource "azurerm_storage_container" "landing_zone" {
-  name                  = "demo-container"
-  storage_account_id    = azurerm_storage_account.landing_zone.id
-  container_access_type = "private"
-}
-
-resource "azurerm_container_registry" "landing_zone" {
-  name                = "acralz${substr(replace(var.subscription_id, "-", ""), 0, 15)}"
-  resource_group_name = azurerm_resource_group.landing_zone.name
-  location            = azurerm_resource_group.landing_zone.location
-  sku                 = "Basic"
-  admin_enabled       = true
-
-  tags = var.tags
-}
-
-resource "azurerm_service_plan" "function" {
-  name                = "asp-demo-function"
-  resource_group_name = azurerm_resource_group.landing_zone.name
-  location            = azurerm_resource_group.landing_zone.location
-  os_type             = "Linux"
-  sku_name            = "Y1"
-
-  tags = var.tags
-}
-
-resource "azurerm_linux_function_app" "landing_zone" {
-  name                = "funcalz${substr(replace(var.subscription_id, "-", ""), 0, 15)}"
-  resource_group_name = azurerm_resource_group.landing_zone.name
-  location            = azurerm_resource_group.landing_zone.location
-
-  service_plan_id            = azurerm_service_plan.function.id
-  storage_account_name       = azurerm_storage_account.landing_zone.name
-  storage_account_access_key = azurerm_storage_account.landing_zone.primary_access_key
-
-  site_config {
-    application_stack {
-      python_version = "3.11"
-    }
-  }
-
-  app_settings = {
-    FUNCTIONS_WORKER_RUNTIME    = "python"
-    FUNCTIONS_EXTENSION_VERSION = "~4"
-  }
-
-  tags = var.tags
-}
+# --------------------------------------------------
+# Azure Container App
+# --------------------------------------------------
 
 resource "azurerm_container_app" "landing_zone" {
   name                         = "ca-demo-landing-zone"
